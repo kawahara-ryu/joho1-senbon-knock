@@ -21,10 +21,22 @@ const GENRE_META = {
     trap: { label: '🚨 ひっかけ正誤', color: '#FACC15' }
 };
 
+const BOSS8_DEFS = [
+    { id: 'b-bin',  ico: '🔢', name: '2進・補数マン',     weapon: '反転＋1バスター', qIds: ['calc-01', 'calc-06', 'calc-07', 'calc-08'] },
+    { id: 'b-med',  ico: '🖼️', name: '画像・音・動画マン', weapon: '÷8面積1/4レーザー', qIds: ['calc-02', 'calc-03', 'calc-04', 'calc-05', 'calc-12'] },
+    { id: 'b-cmp',  ico: '📦', name: '圧縮・通信マン',     weapon: '圧縮率スキャナー', qIds: ['calc-09', 'calc-10', 'calc-11'] },
+    { id: 'b-loop', ico: '💻', name: '配列・ループマン',   weapon: '0始まりトレーサー', qIds: ['dncl-01', 'dncl-02', 'dncl-03', 'dncl-04', 'dncl-05', 'dncl-06'] },
+    { id: 'b-sort', ico: '🥋', name: '二分・バブル師範',   weapon: 'log2Nチョップ',   qIds: ['dncl-07', 'dncl-08', 'dncl-09', 'dncl-10', 'dncl-11', 'dncl-12'] },
+    { id: 'b-law',  ico: '⚖️', name: '知財・CC裁判官',     weapon: '無方式70年シールド', qIds: ['trap-01', 'trap-02', 'trap-03', 'trap-04'] },
+    { id: 'b-sec',  ico: '🔐', name: '暗号・パリティ怪盗', weapon: '公開鍵・交点ビーム', qIds: ['trap-05', 'trap-06', 'trap-07', 'trap-08', 'trap-12'] },
+    { id: 'b-stat', ico: '📊', name: '相関・統計デカ',     weapon: '擬似相関ブレイカー', qIds: ['trap-09', 'trap-10', 'trap-11'] }
+];
+
 let store = loadStore();
 
 let state = {
     mode: 'mix',
+    bossId: null,
     untimed: false,
     queue: [],
     idx: 0,
@@ -36,6 +48,14 @@ let state = {
     remainingSec: TIME_LIMIT_SEC,
     elapsedSec: 0,
     timerId: null,
+    atbPct: 100,
+    atbTimerId: null,
+    armorLevel: 3, // 3:黄金鎧 / 2:鉄鎧 / 1:パンツ一丁
+    gradiusPos: 0, // 0..6
+    doubleNext: false,
+    optionActive: false,
+    shieldActive: false,
+    weaponUsedThisQ: false,
     mistakes: [],
     genreStats: {},
     traceIdx: 0,
@@ -50,12 +70,13 @@ function loadStore() {
             return {
                 mastered: Array.isArray(parsed.mastered) ? parsed.mastered : [],
                 wrongPool: Array.isArray(parsed.wrongPool) ? parsed.wrongPool : [],
+                clearedBosses: Array.isArray(parsed.clearedBosses) ? parsed.clearedBosses : [],
                 bestCombo: Number(parsed.bestCombo) || 0,
                 runs: Number(parsed.runs) || 0
             };
         }
     } catch (e) {}
-    return { mastered: [], wrongPool: [], bestCombo: 0, runs: 0 };
+    return { mastered: [], wrongPool: [], clearedBosses: [], bestCombo: 0, runs: 0 };
 }
 
 function saveStore() {
@@ -90,10 +111,12 @@ function showScreen(id) {
 function updateTitleStats() {
     const mEl = document.getElementById('title-mastery');
     const sEl = document.getElementById('title-streak');
+    const bEl = document.getElementById('boss-clear-cnt');
     const revBtn = document.getElementById('btn-revenge-title');
     const revCnt = document.getElementById('wrong-pool-count');
     if (mEl) mEl.textContent = `通算制覇: ${store.mastered.length} / ${SENBON_QUESTIONS.length}問`;
     if (sEl) sEl.textContent = `🔥 BEST: ${store.bestCombo} COMBO`;
+    if (bEl) bEl.textContent = String((store.clearedBosses || []).length);
     if (revBtn && revCnt) {
         if (store.wrongPool.length > 0) {
             revBtn.style.display = 'block';
@@ -102,6 +125,52 @@ function updateTitleStats() {
             revBtn.style.display = 'none';
         }
     }
+}
+
+function openBossSelectModal() {
+    sound.playClick();
+    const grid = document.getElementById('boss8-grid');
+    if (grid) {
+        const cleared = new Set(store.clearedBosses || []);
+        const tiles = [];
+        BOSS8_DEFS.slice(0, 4).forEach(b => tiles.push(renderBossTile(b, cleared.has(b.id))));
+        tiles.push(`
+            <div class="boss-tile center-hero">
+                <span class="boss-ico">⚡</span>
+                <span class="boss-name">8大ボス制覇</span>
+                <span class="boss-wpn">${cleared.size} / 8 撃破済</span>
+            </div>
+        `);
+        BOSS8_DEFS.slice(4).forEach(b => tiles.push(renderBossTile(b, cleared.has(b.id))));
+        grid.innerHTML = tiles.join('');
+    }
+    const modal = document.getElementById('modal-boss8');
+    if (modal) modal.classList.add('active');
+}
+
+function renderBossTile(b, isCleared) {
+    return `
+        <button type="button" class="boss-tile ${isCleared ? 'cleared' : ''}" onclick="startBossStage('${b.id}')">
+            <span class="boss-ico">${b.ico}</span>
+            <span class="boss-name">${b.name}${isCleared ? ' ✅' : ''}</span>
+            <span class="boss-wpn">🎁 ${b.weapon}</span>
+        </button>
+    `;
+}
+
+function closeBossSelectModal(e) {
+    if (e && e.target !== e.currentTarget) return;
+    sound.playClick();
+    const modal = document.getElementById('modal-boss8');
+    if (modal) modal.classList.remove('active');
+}
+
+function startBossStage(bossId) {
+    closeBossSelectModal();
+    const boss = BOSS8_DEFS.find(b => b.id === bossId);
+    if (!boss) return;
+    const list = boss.qIds.map(id => SENBON_QUESTIONS.find(q => q.id === id)).filter(Boolean);
+    startDrill('boss', list, bossId);
 }
 
 function prepareQuestionInstance(q, ansSlot) {
@@ -136,11 +205,13 @@ function buildQueue(mode, customList = null) {
     return pool.map((q, idx) => prepareQuestionInstance(q, slots[idx]));
 }
 
-function startDrill(mode, customList = null) {
+function startDrill(mode, customList = null, bossId = null) {
     sound.playClick();
     stopTimer();
+    stopAtbTimer();
     const untimedEl = document.getElementById('chk-untimed');
     state.mode = mode;
+    state.bossId = bossId;
     state.untimed = Boolean(untimedEl && untimedEl.checked);
     state.queue = buildQueue(mode, customList);
     state.idx = 0;
@@ -151,6 +222,12 @@ function startDrill(mode, customList = null) {
     state.answered = false;
     state.remainingSec = TIME_LIMIT_SEC;
     state.elapsedSec = 0;
+    state.armorLevel = 3;
+    state.gradiusPos = 0;
+    state.doubleNext = false;
+    state.optionActive = false;
+    state.shieldActive = false;
+    state.weaponUsedThisQ = false;
     state.mistakes = [];
     state.genreStats = {
         calc: { ok: 0, total: 0 },
@@ -162,6 +239,7 @@ function startDrill(mode, customList = null) {
     // PCでは常駐ON、スマホでは計算モードのみ自動ON・他は省スペースOFF（ヘッダーからいつでもON可）
     const autoShowCalc = window.innerWidth > 880 || mode === 'calc';
     toggleCalcPanel(autoShowCalc, true);
+    updateSfcHud();
     renderQuestion();
     startTimer();
 }
@@ -192,6 +270,185 @@ function stopTimer() {
     }
 }
 
+function stopAtbTimer() {
+    if (state.atbTimerId) {
+        clearInterval(state.atbTimerId);
+        state.atbTimerId = null;
+    }
+}
+
+function startAtbTimer() {
+    stopAtbTimer();
+    state.atbPct = 100;
+    const lbl = document.getElementById('atb-label');
+    const fill = document.getElementById('atb-fill');
+    if (state.untimed) {
+        if (lbl) lbl.textContent = '🕊️ ATB WAIT（無制限）';
+        if (fill) fill.style.width = '100%';
+        return;
+    }
+    if (lbl) lbl.textContent = '⚡ ATB ACTIVE';
+    if (fill) fill.style.width = '100%';
+    state.atbTimerId = setInterval(() => {
+        if (state.answered) { stopAtbTimer(); return; }
+        state.atbPct = Math.max(0, state.atbPct - 2);
+        if (fill) fill.style.width = `${state.atbPct}%`;
+        if (state.atbPct <= 0) {
+            if (lbl) lbl.textContent = '⏳ ATB 完了';
+            stopAtbTimer();
+        }
+    }, 240);
+}
+
+function showScorePop(text, color = '#FACC15') {
+    const layer = document.getElementById('score-pop-layer');
+    if (!layer) return;
+    const d = document.createElement('div');
+    d.className = 'score-pop-msg';
+    d.style.color = color;
+    d.textContent = text;
+    layer.appendChild(d);
+    setTimeout(() => d.remove(), 1150);
+}
+
+function updateSfcHud() {
+    // 超魔界村 鎧ライフ
+    const armEl = document.getElementById('hud-armor');
+    if (armEl) {
+        armEl.className = 'hud-val ' + (state.armorLevel === 3 ? 'armor-gold' : state.armorLevel === 2 ? 'armor-iron' : 'armor-pants');
+        armEl.textContent = state.armorLevel === 3 ? '👑黄金鎧' : state.armorLevel === 2 ? '⚔️鉄鎧' : '🩳パンツ';
+    }
+    // アクティブバフ
+    const buffWrap = document.getElementById('active-buffs');
+    if (buffWrap) {
+        const chips = [];
+        if (state.doubleNext) chips.push('<span class="buff-chip">⚡次問2倍</span>');
+        if (state.optionActive) chips.push('<span class="buff-chip">🟠OPTION追尾</span>');
+        if (state.shieldActive) chips.push('<span class="buff-chip">🛡️SHIELD展開</span>');
+        buffWrap.innerHTML = chips.join('');
+    }
+    // グラディウスⅢ 下部ゲージ
+    document.querySelectorAll('#gradius-cells .g-cell').forEach(cell => {
+        const idx = Number(cell.dataset.idx);
+        cell.classList.toggle('lit', idx === state.gradiusPos);
+    });
+    const fireBtn = document.getElementById('btn-gradius-fire');
+    if (fireBtn) fireBtn.disabled = state.gradiusPos === 0;
+    const gMsg = document.getElementById('gradius-msg');
+    const names = ['', '⏱+15秒', '✂50:50消去', '⚡次問2倍', '🟠OPTIONヒント', '🛡SHIELD', '🔥必殺LASER'];
+    if (gMsg) {
+        gMsg.textContent = state.gradiusPos > 0
+            ? `🟠 [${state.gradiusPos}] ${names[state.gradiusPos]} 発動可能！(Space可)`
+            : '🔴 正解してゲージを右へ進めよう！';
+    }
+    // 獲得済みロックマンXウェポンバー
+    const wBar = document.getElementById('boss-weapon-bar');
+    const unlocked = (store.clearedBosses || []).map(id => BOSS8_DEFS.find(b => b.id === id)).filter(Boolean);
+    if (wBar) {
+        if (unlocked.length) {
+            wBar.style.display = 'flex';
+            wBar.innerHTML = '<span style="font-size:0.7rem; color:#7DD3FC; font-weight:900;">🤖 獲得ウェポン:</span>' +
+                unlocked.map(b => `<button type="button" class="btn-bweapon" ${state.weaponUsedThisQ || state.answered ? 'disabled' : ''} onclick="useBossWeapon('${b.id}')">${b.ico} ${b.weapon}</button>`).join('');
+        } else {
+            wBar.style.display = 'none';
+        }
+    }
+}
+
+function activateGradiusPower() {
+    if (state.gradiusPos === 0) return;
+    const slot = state.gradiusPos;
+    state.gradiusPos = 0;
+    sound.playArpeggio([587.33, 783.99, 1046.5, 1318.5]);
+    const q = state.queue[state.idx];
+
+    if (slot === 1) {
+        state.remainingSec += 15;
+        updateTimerUI();
+        showScorePop('⏱ TIME +15s!', '#00F0FF');
+    } else if (slot === 2) {
+        eliminateWrongChoices(2);
+        showScorePop('✂ 50:50 消去!', '#FACC15');
+    } else if (slot === 3) {
+        state.doubleNext = true;
+        showScorePop('⚡ 次問 SCORE ×2!', '#FACC15');
+    } else if (slot === 4) {
+        state.optionActive = true;
+        showOptionHint(q);
+        showScorePop('🟠 OPTION 起動!', '#FB923C');
+    } else if (slot === 5) {
+        state.shieldActive = true;
+        showScorePop('🛡️ SHIELD 展開!', '#38BDF8');
+    } else if (slot === 6) {
+        if (q && !state.answered) {
+            state.score += 100;
+            showScorePop('🔥 LASER 一撃必殺!', '#FF2E93');
+            handleAnswer(q.ans);
+        }
+    }
+    updateSfcHud();
+}
+
+function eliminateWrongChoices(count) {
+    const q = state.queue[state.idx];
+    if (!q || state.answered) return;
+    const btns = Array.from(document.querySelectorAll('#choices-wrap .choice-btn'));
+    const wrongBtns = btns.filter((b, i) => i !== q.ans && !b.classList.contains('is-eliminated'));
+    shuffleArr(wrongBtns).slice(0, count).forEach(b => b.classList.add('is-eliminated'));
+}
+
+function showOptionHint(q) {
+    const bar = document.getElementById('option-hint-bar');
+    const txt = document.getElementById('option-hint-text');
+    if (!bar || !txt || !q) return;
+    bar.style.display = 'flex';
+    txt.textContent = `🟠 OPTION分身のヒント：${q.formula}`;
+}
+
+function useBossWeapon(bossId) {
+    if (state.weaponUsedThisQ || state.answered) return;
+    const b = BOSS8_DEFS.find(x => x.id === bossId);
+    const q = state.queue[state.idx];
+    if (!b || !q) return;
+    state.weaponUsedThisQ = true;
+    sound.playSuccess();
+    eliminateWrongChoices(1);
+    showOptionHint(q);
+    showScorePop(`🤖 ${b.weapon} 発動!`, '#38BDF8');
+    updateSfcHud();
+}
+
+function triggerMarioKartRoulette() {
+    const box = document.getElementById('mk-roulette-box');
+    const slotEl = document.getElementById('mk-slot');
+    const txtEl = document.getElementById('mk-text');
+    if (!box || !slotEl || !txtEl) return;
+    const prizes = [
+        { ico: '⭐', name: 'スーパースター当選！次の正解スコア2倍！', fn: () => { state.doubleNext = true; } },
+        { ico: '🐢', name: 'ミドリこうら命中！ハズレ選択肢を2個吹っ飛ばした！', fn: () => { eliminateWrongChoices(2); } },
+        { ico: '🍄', name: 'ダッシュキノコ当選！残り時間＋20秒！', fn: () => { state.remainingSec += 20; updateTimerUI(); } },
+        { ico: '🔴', name: 'パワーカプセル＋2個補給！ゲージが2マス進んだ！', fn: () => { state.gradiusPos = Math.min(6, state.gradiusPos + 2); } }
+    ];
+    box.style.display = 'flex';
+    let ticks = 0;
+    const iv = setInterval(() => {
+        const tmp = prizes[ticks % prizes.length];
+        slotEl.textContent = tmp.ico;
+        txtEl.textContent = '🏁 アイテムルーレット回転中...';
+        sound.playTone(520 + (ticks % 4) * 90, 0.05, 'square', 0.12);
+        ticks++;
+        if (ticks >= 7) {
+            clearInterval(iv);
+            const win = prizes[Math.floor(Math.random() * prizes.length)];
+            slotEl.textContent = win.ico;
+            txtEl.textContent = `🎉 ${win.name}`;
+            win.fn();
+            sound.playSuccess();
+            updateSfcHud();
+        }
+    }, 110);
+}
+
 function updateTimerUI() {
     const tEl = document.getElementById('hud-timer');
     const barEl = document.getElementById('time-fill');
@@ -212,7 +469,22 @@ function renderQuestion() {
         return;
     }
     state.answered = false;
+    state.weaponUsedThisQ = false;
     state.traceIdx = 0;
+
+    const mkBox = document.getElementById('mk-roulette-box');
+    if (mkBox) mkBox.style.display = 'none';
+    const bossPill = document.getElementById('boss-banner-pill');
+    if (bossPill) {
+        const boss = state.bossId ? BOSS8_DEFS.find(b => b.id === state.bossId) : null;
+        bossPill.style.display = boss ? 'inline-block' : 'none';
+        if (boss) bossPill.textContent = `${boss.ico} BOSS: ${boss.name}`;
+    }
+    const optBar = document.getElementById('option-hint-bar');
+    if (optBar) {
+        if (state.optionActive) showOptionHint(q);
+        else optBar.style.display = 'none';
+    }
 
     const qNumEl = document.getElementById('hud-qnum');
     const comboEl = document.getElementById('hud-combo');
@@ -274,6 +546,12 @@ function renderQuestion() {
             choicesWrap.appendChild(btn);
         });
     }
+    updateSfcHud();
+    startAtbTimer();
+    // 5問目にマリオカート風アイテムルーレット発動！
+    if (state.idx === 4 && state.queue.length >= 5) {
+        triggerMarioKartRoulette();
+    }
 }
 
 function escapeHtml(str) {
@@ -286,6 +564,7 @@ function escapeHtml(str) {
 function handleAnswer(chosenIdx) {
     if (state.answered) return;
     state.answered = true;
+    stopAtbTimer();
     const q = state.queue[state.idx];
     const isOk = chosenIdx === q.ans;
 
@@ -299,17 +578,44 @@ function handleAnswer(chosenIdx) {
         state.combo += 1;
         if (state.combo > state.maxCombo) state.maxCombo = state.combo;
         if (state.combo > store.bestCombo) store.bestCombo = state.combo;
-        state.score += 100 + Math.min(state.combo * 20, 100);
+
+        const atbBonus = (!state.untimed && state.atbPct > 25) ? 50 : 0;
+        let gained = 100 + Math.min(state.combo * 20, 100) + atbBonus;
+        if (state.doubleNext) {
+            gained *= 2;
+            state.doubleNext = false;
+        }
+        state.score += gained;
+
+        // グラディウスⅢ カプセル送り（1→6→1）
+        state.gradiusPos = state.gradiusPos >= 6 ? 1 : state.gradiusPos + 1;
+        // 3連続正解ごとに超魔界村の鎧1段階回復！
+        if (state.combo > 0 && state.combo % 3 === 0 && state.armorLevel < 3) {
+            state.armorLevel += 1;
+            showScorePop(`✨ 鎧復活! +${gained}`, '#A3E635');
+        } else {
+            showScorePop(atbBonus ? `⚡JUST ATB +${gained}` : `+${gained} pt`, '#FACC15');
+        }
+
         if (!store.mastered.includes(q.id)) store.mastered.push(q.id);
         store.wrongPool = store.wrongPool.filter(id => id !== q.id);
         sound.playSuccess();
     } else {
-        state.combo = 0;
+        if (state.shieldActive) {
+            state.shieldActive = false;
+            showScorePop('🛡️ SHIELDで防御!', '#38BDF8');
+            sound.playAlert();
+        } else {
+            state.combo = 0;
+            if (state.armorLevel > 1) state.armorLevel -= 1;
+            showScorePop(state.armorLevel === 1 ? '🩳 鎧が吹き飛んだ!!' : '💥 鎧ダメージ!', '#FF2E93');
+            sound.playHarisen();
+        }
         state.mistakes.push({ q, chosenText: q.opts[chosenIdx], correctText: q.opts[q.ans] });
         if (!store.wrongPool.includes(q.id)) store.wrongPool.push(q.id);
-        sound.playHarisen();
     }
     saveStore();
+    updateSfcHud();
 
     const comboEl = document.getElementById('hud-combo');
     const scoreEl = document.getElementById('hud-score');
@@ -387,7 +693,18 @@ function nextQuestion() {
 
 function finishDrill(timedOut) {
     stopTimer();
+    stopAtbTimer();
     store.runs += 1;
+
+    let bossClearMsg = '';
+    if (state.bossId && state.correct >= Math.ceil((state.queue.length || 1) * 0.7)) {
+        const b = BOSS8_DEFS.find(x => x.id === state.bossId);
+        if (b) {
+            if (!store.clearedBosses) store.clearedBosses = [];
+            if (!store.clearedBosses.includes(b.id)) store.clearedBosses.push(b.id);
+            bossClearMsg = ` 🤖 WEAPON GET!!「${b.weapon}」を奪取したぞ！`;
+        }
+    }
     saveStore();
     sound.playFanfare();
 
@@ -416,7 +733,7 @@ function finishDrill(timedOut) {
     setTxt('res-total', String(total));
     setTxt('res-time', formatMMSS(state.elapsedSec));
     setTxt('res-max-combo', String(state.maxCombo));
-    setTxt('res-comment', comment);
+    setTxt('res-comment', comment + bossClearMsg);
 
     const barsWrap = document.getElementById('res-genre-bars');
     if (barsWrap) {
@@ -958,6 +1275,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
 
         const k = e.key;
+        if (k === ' ' && state.gradiusPos > 0) {
+            e.preventDefault();
+            activateGradiusPower();
+            return;
+        }
         if ((k >= '0' && k <= '9') || ['.', '+', '-', '*', '/', '%', '^', '(', ')'].includes(k)) {
             e.preventDefault();
             calcInput(k);

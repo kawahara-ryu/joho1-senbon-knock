@@ -75,6 +75,10 @@
                     </button>
                 </div>
 
+                <button type="button" id="btn-boss8-open" class="btn-boss8-full" onclick="openBossSelectModal()">
+                    🤖 ロックマンX風 8大ボス戦（倒して弱点ウェポン奪取！ <span id="boss-clear-cnt">0</span> / 8 撃破）
+                </button>
+
                 <button type="button" id="btn-revenge-title" class="btn-revenge-full" style="display:none;" onclick="startDrill('wrong')">
                     ⚡ 過去に間違えた弱点だけ集中リベンジ（<span id="wrong-pool-count">0</span>問）
                 </button>
@@ -85,7 +89,7 @@
         <section id="screen-play" class="screen">
             <div class="play-layout" id="play-layout">
                 <div class="play-left-col">
-                    <div class="hud-bar">
+                    <div class="hud-bar hud-bar-5">
                         <div class="hud-cell">
                             <span class="hud-lbl">STAGE</span>
                             <span id="hud-qnum" class="hud-val mono">1 / 10</span>
@@ -99,17 +103,44 @@
                             <span id="hud-combo" class="hud-val mono combo-glow">0</span>
                         </div>
                         <div class="hud-cell">
+                            <span class="hud-lbl">ARMOR</span>
+                            <span id="hud-armor" class="hud-val armor-gold">👑黄金鎧</span>
+                        </div>
+                        <div class="hud-cell">
                             <span class="hud-lbl">SCORE</span>
                             <span id="hud-score" class="hud-val mono">0</span>
                         </div>
                     </div>
                     <div class="time-track"><div id="time-fill" class="time-fill" style="width:100%;"></div></div>
 
-                    <div class="crt-card play-card">
+                    <!-- ⏳ FF4/6 ATB リアルタイム速答ゲージ ＋ OPTION/SHIELD ステータス帯 -->
+                    <div class="sfc-status-strip">
+                        <div class="atb-wrap">
+                            <span id="atb-label" class="atb-label mono">⚡ ATB ACTIVE</span>
+                            <div class="atb-track"><div id="atb-fill" class="atb-fill" style="width:100%;"></div></div>
+                        </div>
+                        <div id="active-buffs" class="active-buffs"></div>
+                    </div>
+
+                    <!-- 🏁 マリオカート風 [?] ルーレットボックス（5問目に自動発動！） -->
+                    <div id="mk-roulette-box" class="mk-roulette-box" style="display:none;">
+                        <span class="mk-slot" id="mk-slot">❓</span>
+                        <span class="mk-text" id="mk-text">アイテムルーレット回転中...</span>
+                    </div>
+
+                    <div class="crt-card play-card" id="play-card">
+                        <div id="score-pop-layer" class="score-pop-layer" aria-hidden="true"></div>
                         <div class="q-meta-row">
                             <span id="q-genre-pill" class="genre-pill">🔢 計算ノック</span>
                             <span id="q-tag-pill" class="tag-pill">ビット表現</span>
+                            <span id="boss-banner-pill" class="boss-pill" style="display:none;">🤖 BOSS</span>
                             <button type="button" class="btn-quit-mini" onclick="quitToTitle()">🏠 中断</button>
+                        </div>
+
+                        <!-- 🐱 グラディウス OPTION 分身ヒント枠（OPTION発動中またはウェポン装備時に表示） -->
+                        <div id="option-hint-bar" class="option-hint-bar" style="display:none;">
+                            <span class="opt-orb">🟠</span>
+                            <span id="option-hint-text">OPTION待機中...</span>
                         </div>
 
                         <h2 id="q-title" class="q-title">問題タイトル</h2>
@@ -140,6 +171,26 @@
 
                             <button type="button" id="btn-next-q" class="btn-next-q lego-pulse-guide" onclick="nextQuestion()">▶ 次のノックへ！</button>
                         </div>
+                    </div>
+
+                    <!-- 🚀 グラディウスⅢ 下部6マス・パワーアップカプセルゲージ -->
+                    <div class="gradius-dock" id="gradius-dock" aria-label="パワーアップカプセルゲージ">
+                        <div class="gradius-head">
+                            <span>🚀 POWER-UP GAUGE（正解でカプセル送り → 好きな所で発動！）</span>
+                            <span id="gradius-msg" class="gradius-msg">🔴 正解してゲージを右へ進めよう！</span>
+                        </div>
+                        <div class="gradius-row">
+                            <div class="gradius-cells" id="gradius-cells">
+                                <div class="g-cell" data-idx="1"><span>1</span><strong>⏱+15s</strong></div>
+                                <div class="g-cell" data-idx="2"><span>2</span><strong>✂50:50</strong></div>
+                                <div class="g-cell" data-idx="3"><span>3</span><strong>⚡×2倍</strong></div>
+                                <div class="g-cell" data-idx="4"><span>4</span><strong>🟠OPTION</strong></div>
+                                <div class="g-cell" data-idx="5"><span>5</span><strong>🛡SHIELD</strong></div>
+                                <div class="g-cell" data-idx="6"><span>6</span><strong>🔥LASER</strong></div>
+                            </div>
+                            <button type="button" id="btn-gradius-fire" class="btn-gradius-fire" onclick="activateGradiusPower()" disabled>🚀 発動</button>
+                        </div>
+                        <div id="boss-weapon-bar" class="boss-weapon-bar" style="display:none;"></div>
                     </div>
                 </div>
 
@@ -241,6 +292,25 @@
             </div>
         </section>
     </main>
+
+    <!-- 🤖 ロックマンX風 8大ボス選択＆弱点ウェポンモーダル -->
+    <div id="modal-boss8" class="lego-modal-backdrop" onclick="closeBossSelectModal(event)">
+        <div class="lego-modal-window" style="max-width:680px;" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+            <div class="lego-modal-header">
+                <h3>🤖 STAGE SELECT // 情報Ⅰ 8大ボス戦（撃破で弱点ウェポン奪取！）</h3>
+                <button type="button" class="lego-modal-close" onclick="closeBossSelectModal()">✖</button>
+            </div>
+            <div class="lego-modal-body">
+                <p style="margin:0 0 10px; font-size:0.82rem; color:#CBD5E1;">
+                    好きな弱点ボスを選んで撃破しよう！倒すと<strong>必殺公式ウェポン</strong>を奪取でき、他のボス戦や通常ノックで「公式カンペ＆ハズレ1択消し」として発動できるぞ！
+                </p>
+                <div id="boss8-grid" class="boss8-grid"></div>
+            </div>
+            <div class="lego-modal-footer">
+                <button type="button" class="lego-tab-btn" onclick="closeBossSelectModal()">閉じる</button>
+            </div>
+        </div>
+    </div>
 
     <!-- ⛩️ 9:16スマホ待ち受け「共通テスト直前・必勝お守りPNG」モーダル -->
     <div id="modal-omamori" class="lego-modal-backdrop" onclick="closeOmamoriModal(event)">
