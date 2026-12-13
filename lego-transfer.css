@@ -1,0 +1,341 @@
+/* ============================================================================
+ * LEGO Transfer v1.0 - 端末間セーブ引き継ぎ UI (QRコード ＋ ふっかつのじゅもん ＋ URL)
+ * - 完全サーバーレス・個人情報ゼロ・Vanilla CSS3
+ * ============================================================================ */
+*, *::before, *::after {
+    font-variant-ligatures: none !important;
+    font-feature-settings: "liga" 0, "calt" 0 !important;
+}
+
+.lgt-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background: rgba(4, 7, 20, 0.84);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+}
+
+.lgt-overlay.active {
+    display: flex;
+}
+
+.lgt-modal {
+    width: min(720px, 100%);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #0D1635, #070B1C);
+    border: 3px solid #F8FAFC;
+    box-shadow: 0 0 0 3px #0A1330, 0 0 0 5px #38BDF8, 0 18px 44px rgba(0, 0, 0, 0.78);
+    border-radius: 16px;
+    color: #F8FAFC;
+    font-family: "M PLUS Rounded 1c", "Hiragino Kaku Gothic ProN", sans-serif;
+    padding: 16px 18px 18px;
+}
+
+.lgt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1.5px solid rgba(56, 189, 248, 0.35);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+}
+
+.lgt-title {
+    margin: 0;
+    font-size: 1.06rem;
+    font-weight: 900;
+    color: #FEF08A;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.lgt-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(148, 163, 184, 0.5);
+    background: #162145;
+    color: #F8FAFC;
+    font-size: 1.05rem;
+    font-weight: 900;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.lgt-close:hover {
+    border-color: #38BDF8;
+    background: #1E2E5E;
+}
+
+.lgt-summary-pill {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #E0F2FE;
+    margin-bottom: 12px;
+    line-height: 1.5;
+}
+
+.lgt-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.lgt-tab {
+    padding: 10px 10px;
+    border-radius: 11px;
+    border: 2px solid rgba(148, 163, 184, 0.38);
+    background: #111B3B;
+    color: #CBD5E1;
+    font-size: 0.86rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.lgt-tab.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(250, 204, 21, 0.22));
+    border-color: #FACC15;
+    color: #FFFFFF;
+}
+
+.lgt-pane {
+    display: none;
+}
+
+.lgt-pane.active {
+    display: block;
+}
+
+.lgt-export-grid {
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 640px) {
+    .lgt-export-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.lgt-qr-card {
+    background: #0B122A;
+    border: 2px solid #2DD4BF;
+    border-radius: 13px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    text-align: center;
+}
+
+.lgt-qr-canvas {
+    width: 196px;
+    height: 196px;
+    background: #FFFFFF;
+    border-radius: 10px;
+    padding: 4px;
+    image-rendering: pixelated;
+    display: block;
+}
+
+.lgt-qr-cap {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #99F6E4;
+    line-height: 1.4;
+}
+
+.lgt-code-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.lgt-box {
+    background: rgba(11, 18, 42, 0.92);
+    border: 1.5px solid rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+
+.lgt-box-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.lgt-box-lbl {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: #FEF08A;
+}
+
+.lgt-mode-switch {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.lgt-mini-btn {
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    background: #172347;
+    color: #CBD5E1;
+    font-size: 0.72rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.lgt-mini-btn.active {
+    background: #FACC15;
+    color: #090E1E;
+    border-color: #FEF08A;
+}
+
+.lgt-code-out {
+    width: 100%;
+    min-height: 72px;
+    resize: none;
+    background: #060A18;
+    color: #67E8F9;
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-family: "DotGothic16", "JetBrains Mono", monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    word-break: break-all;
+    box-sizing: border-box;
+}
+
+.lgt-code-out.kana {
+    color: #FEF08A;
+    letter-spacing: 0.04em;
+    font-size: 0.9rem;
+}
+
+.lgt-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 7px;
+}
+
+.lgt-btn {
+    padding: 8px 13px;
+    border-radius: 10px;
+    border: 2px solid #38BDF8;
+    background: linear-gradient(135deg, #0284C7, #2563EB);
+    color: #FFFFFF;
+    font-size: 0.82rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.lgt-btn.gold {
+    border-color: #FEF08A;
+    background: linear-gradient(135deg, #FACC15, #F97316);
+    color: #0B1024;
+}
+
+.lgt-btn.green {
+    border-color: #86EFAC;
+    background: linear-gradient(135deg, #22C55E, #14B8A6);
+    color: #052E16;
+}
+
+.lgt-btn.ghost {
+    border-color: rgba(148, 163, 184, 0.5);
+    background: #172347;
+    color: #E2E8F0;
+}
+
+.lgt-btn.danger {
+    border-color: #FB7185;
+    background: rgba(244, 63, 94, 0.22);
+    color: #FFE4E6;
+}
+
+.lgt-btn:hover {
+    filter: brightness(1.08);
+}
+
+.lgt-textarea {
+    width: 100%;
+    min-height: 88px;
+    background: #060A18;
+    color: #F8FAFC;
+    border: 2px solid rgba(250, 204, 21, 0.55);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-family: "JetBrains Mono", "M PLUS Rounded 1c", monospace;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.lgt-msg {
+    min-height: 1.4em;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    font-weight: 900;
+    color: #86EFAC;
+    line-height: 1.45;
+}
+
+.lgt-msg.ng {
+    color: #FB7185;
+}
+
+.lgt-note {
+    margin: 8px 0 0;
+    font-size: 0.74rem;
+    color: #94A3B8;
+    line-height: 1.5;
+}
+
+/* URL受信確認モーダル（ドラクエ風） */
+.lgt-recv-card {
+    background: #050916;
+    border: 2px solid #FACC15;
+    border-radius: 12px;
+    padding: 13px 14px;
+    margin-bottom: 12px;
+}
+
+.lgt-recv-title {
+    font-size: 0.96rem;
+    font-weight: 900;
+    color: #FEF08A;
+    margin-bottom: 6px;
+}
+
+.lgt-recv-diff {
+    font-size: 0.82rem;
+    color: #E2E8F0;
+    line-height: 1.6;
+}

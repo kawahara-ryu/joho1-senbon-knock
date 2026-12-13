@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./lego-base.css">
+    <link rel="stylesheet" href="./lego-transfer.css">
     <link rel="stylesheet" href="./style.css">
 </head>
 <body class="crt-body">
@@ -17,6 +18,7 @@
             <h1>⚡ 電脳千本ノック</h1>
         </div>
         <div class="arcade-actions">
+            <button type="button" id="btn-transfer" class="btn-arc-tool" onclick="senbonTransfer.open()" style="border-color:#38BDF8; color:#BAE6FD;">💾 引き継ぎ</button>
             <button type="button" id="btn-calc-toggle" class="btn-arc-tool is-calc-on" onclick="toggleCalcPanel()">🧮 電卓 ON</button>
             <button type="button" class="btn-arc-tool" onclick="scratchpad.toggle()">✏️ メモ</button>
             <button type="button" class="btn-arc-tool" onclick="toraModal.open()">📘 公式集</button>
@@ -334,6 +336,7 @@
 
     <script src="./lego-audio.js"></script>
     <script src="./lego-ui.js"></script>
+    <script src="./lego-transfer.js"></script>
     <script src="./questions.js"></script>
     <script src="./main.js"></script>
 </body>

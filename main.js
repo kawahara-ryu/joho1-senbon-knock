@@ -1271,7 +1271,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         const playScreen = document.getElementById('screen-play');
         if (!playScreen || !playScreen.classList.contains('active') || !calcOpen) return;
-        if (document.querySelector('.lego-modal-backdrop.active')) return;
+        if (document.querySelector('.lego-modal-backdrop.active') || document.querySelector('.lgt-overlay.active')) return;
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
 
         const k = e.key;
@@ -1295,3 +1295,90 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// ==================== 💾 別PC・スマホ引き継ぎ（QR / ふっかつのじゅもん） ====================
+const senbonTransfer = (typeof LegoTransfer !== 'undefined') ? LegoTransfer.create({
+    appTag: 'K',
+    sound,
+    getCurrentSummary() {
+        return `制覇 <strong>${store.mastered.length} / ${SENBON_QUESTIONS.length}問</strong> ｜ 8大ボス <strong>${(store.clearedBosses || []).length} / 8</strong> ｜ BEST <strong>${store.bestCombo} COMBO</strong>`;
+    },
+    exportBytes() {
+        const qCount = SENBON_QUESTIONS.length;
+        const maskBytes = Math.ceil(qCount / 8);
+        const out = new Uint8Array(6 + maskBytes * 2);
+        let bossMask = 0;
+        BOSS8_DEFS.forEach((b, idx) => {
+            if ((store.clearedBosses || []).includes(b.id)) bossMask |= (1 << idx);
+        });
+        out[0] = bossMask;
+        const bc = Math.min(65535, Math.max(0, Number(store.bestCombo) || 0));
+        const rn = Math.min(65535, Math.max(0, Number(store.runs) || 0));
+        out[1] = (bc >>> 8) & 0xff;
+        out[2] = bc & 0xff;
+        out[3] = (rn >>> 8) & 0xff;
+        out[4] = rn & 0xff;
+        out[5] = qCount;
+        SENBON_QUESTIONS.forEach((q, idx) => {
+            const bi = idx >> 3, bit = 1 << (idx & 7);
+            if (store.mastered.includes(q.id)) out[6 + bi] |= bit;
+            if (store.wrongPool.includes(q.id)) out[6 + maskBytes + bi] |= bit;
+        });
+        return out;
+    },
+    describePayload(bytes) {
+        if (!bytes || bytes.length < 7) return '電脳千本ノックのセーブデータ';
+        let bosses = 0;
+        for (let i = 0; i < 8; i++) if (bytes[0] & (1 << i)) bosses++;
+        const bc = (bytes[1] << 8) | bytes[2];
+        const qCount = Math.min(bytes[5], SENBON_QUESTIONS.length);
+        const maskBytes = Math.ceil(bytes[5] / 8);
+        let mast = 0, wr = 0;
+        for (let idx = 0; idx < qCount; idx++) {
+            const bi = idx >> 3, bit = 1 << (idx & 7);
+            if (bytes[6 + bi] & bit) mast++;
+            if (bytes[6 + maskBytes + bi] & bit) wr++;
+        }
+        return `🤖 8大ボス撃破：<strong>${bosses} / 8体</strong><br>⚡ 通算制覇：<strong>${mast} / ${SENBON_QUESTIONS.length}問</strong> ／ BEST：<strong>${bc} COMBO</strong> ／ リベンジ対象：<strong>${wr}問</strong>`;
+    },
+    importBytes(bytes, mode) {
+        if (!bytes || bytes.length < 7) throw new Error('Invalid senbon save');
+        const bossMask = bytes[0];
+        const bc = (bytes[1] << 8) | bytes[2];
+        const rn = (bytes[3] << 8) | bytes[4];
+        const qCount = Math.min(bytes[5], SENBON_QUESTIONS.length);
+        const maskBytes = Math.ceil(bytes[5] / 8);
+        const incBosses = BOSS8_DEFS.filter((_, idx) => (bossMask & (1 << idx)) !== 0).map(b => b.id);
+        const incMastered = [];
+        const incWrong = [];
+        for (let idx = 0; idx < qCount; idx++) {
+            const bi = idx >> 3, bit = 1 << (idx & 7);
+            const qid = SENBON_QUESTIONS[idx].id;
+            if (bytes[6 + bi] & bit) incMastered.push(qid);
+            if (bytes[6 + maskBytes + bi] & bit) incWrong.push(qid);
+        }
+        if (mode === 'overwrite') {
+            store = {
+                mastered: incMastered,
+                wrongPool: incWrong,
+                clearedBosses: incBosses,
+                bestCombo: bc,
+                runs: rn
+            };
+        } else {
+            store = {
+                mastered: Array.from(new Set([...(store.mastered || []), ...incMastered])),
+                wrongPool: Array.from(new Set([...(store.wrongPool || []), ...incWrong])),
+                clearedBosses: Array.from(new Set([...(store.clearedBosses || []), ...incBosses])),
+                bestCombo: Math.max(Number(store.bestCombo) || 0, bc),
+                runs: Math.max(Number(store.runs) || 0, rn)
+            };
+        }
+        saveStore();
+        return `（8大ボス ${store.clearedBosses.length}/8・制覇 ${store.mastered.length}問）`;
+    },
+    onAfterImport() {
+        updateTitleStats();
+        if (typeof renderBossWeaponBar === 'function') renderBossWeaponBar();
+    }
+}) : { open() {} };
