@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>共通テスト前夜の電脳千本ノック 〜3分10問・頻出TOP3スピード特訓〜</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./lego-base.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body class="crt-body">
+    <header class="arcade-header">
+        <div class="arcade-brand">
+            <span class="arcade-badge">直前特訓 // 3MIN SPEED DRILL</span>
+            <h1>⚡ 電脳千本ノック</h1>
+        </div>
+        <div class="arcade-actions">
+            <button type="button" id="btn-calc-toggle" class="btn-arc-tool is-calc-on" onclick="toggleCalcPanel()">🧮 電卓 ON</button>
+            <button type="button" class="btn-arc-tool" onclick="scratchpad.toggle()">✏️ メモ</button>
+            <button type="button" class="btn-arc-tool" onclick="toraModal.open()">📘 公式集</button>
+            <button type="button" id="btn-audio" class="btn-arc-tool" onclick="toggleAudio()">🔇 消音</button>
+        </div>
+    </header>
+
+    <main class="arcade-main">
+        <!-- ==================== 1. タイトル＆モード選択画面 ==================== -->
+        <section id="screen-title" class="screen active">
+            <div class="crt-card title-card">
+                <div class="crt-strip">
+                    <span>1UP READY</span>
+                    <span id="title-mastery">通算制覇: 0 / 36問</span>
+                    <span id="title-streak">🔥 BEST: 0 COMBO</span>
+                </div>
+
+                <div class="hero-media-wrap">
+                    <img src="./hero_knock.jpg" alt="脱力オールスターズの共通テスト前夜・電脳千本ノック" class="hero-img">
+                    <div class="hero-ribbon">3分10問｜計算・DNCL・ひっかけ全36問</div>
+                </div>
+
+                <div class="mutter-bubble">
+                    <span class="mutter-speaker">🐙 虚無たこ焼き＆徹夜ハムスターのぼやき</span>
+                    <p>「スマホで3分だけ連打して10点上げるぞ…終わったら布団で14時間爆睡する約束な…」</p>
+                </div>
+
+                <div class="timer-toggle-row">
+                    <label class="mode-switch">
+                        <input type="checkbox" id="chk-untimed">
+                        <span class="switch-pill"></span>
+                        <span class="switch-label">⏱️ <strong>時間無制限でじっくり練習</strong>（OFFで本番3分タイムアタック）</span>
+                    </label>
+                </div>
+
+                <div class="mode-grid" id="mode-grid">
+                    <button type="button" class="mode-btn mode-mix lego-pulse-guide" onclick="startDrill('mix')">
+                        <span class="mode-ico">🔥</span>
+                        <span class="mode-name">総合ミックス 10問</span>
+                        <span class="mode-sub">全36問から頻出バランス出題</span>
+                    </button>
+                    <button type="button" class="mode-btn mode-calc" onclick="startDrill('calc')">
+                        <span class="mode-ico">🔢</span>
+                        <span class="mode-name">ビット・画像・音 計算</span>
+                        <span class="mode-sub">÷8・面積1/4・圧縮率を秒殺</span>
+                    </button>
+                    <button type="button" class="mode-btn mode-dncl" onclick="startDrill('dncl')">
+                        <span class="mode-ico">💻</span>
+                        <span class="mode-name">DNCL 5行トレース</span>
+                        <span class="mode-sub">配列・ループ・二分探索を即読</span>
+                    </button>
+                    <button type="button" class="mode-btn mode-trap" onclick="startDrill('trap')">
+                        <span class="mode-ico">🚨</span>
+                        <span class="mode-name">ひっかけ正誤ノック</span>
+                        <span class="mode-sub">知財・鍵・擬似相関の罠回避</span>
+                    </button>
+                </div>
+
+                <button type="button" id="btn-revenge-title" class="btn-revenge-full" style="display:none;" onclick="startDrill('wrong')">
+                    ⚡ 過去に間違えた弱点だけ集中リベンジ（<span id="wrong-pool-count">0</span>問）
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 2. スピード出題プレイ画面 ==================== -->
+        <section id="screen-play" class="screen">
+            <div class="play-layout" id="play-layout">
+                <div class="play-left-col">
+                    <div class="hud-bar">
+                        <div class="hud-cell">
+                            <span class="hud-lbl">STAGE</span>
+                            <span id="hud-qnum" class="hud-val mono">1 / 10</span>
+                        </div>
+                        <div class="hud-cell hud-timer-cell">
+                            <span class="hud-lbl">TIME</span>
+                            <span id="hud-timer" class="hud-val mono">03:00</span>
+                        </div>
+                        <div class="hud-cell">
+                            <span class="hud-lbl">COMBO</span>
+                            <span id="hud-combo" class="hud-val mono combo-glow">0</span>
+                        </div>
+                        <div class="hud-cell">
+                            <span class="hud-lbl">SCORE</span>
+                            <span id="hud-score" class="hud-val mono">0</span>
+                        </div>
+                    </div>
+                    <div class="time-track"><div id="time-fill" class="time-fill" style="width:100%;"></div></div>
+
+                    <div class="crt-card play-card">
+                        <div class="q-meta-row">
+                            <span id="q-genre-pill" class="genre-pill">🔢 計算ノック</span>
+                            <span id="q-tag-pill" class="tag-pill">ビット表現</span>
+                            <button type="button" class="btn-quit-mini" onclick="quitToTitle()">🏠 中断</button>
+                        </div>
+
+                        <h2 id="q-title" class="q-title">問題タイトル</h2>
+                        <p id="q-prompt" class="q-prompt"></p>
+
+                        <div id="q-visual-wrap" class="q-visual-wrap" style="display:none;"></div>
+
+                        <div id="q-code-wrap" class="dncl-box" style="display:none;">
+                            <div class="dncl-head">DNCL（共通テスト用プログラム表記）</div>
+                            <pre id="q-code" class="dncl-pre"></pre>
+                        </div>
+
+                        <div id="choices-wrap" class="choices-wrap"></div>
+
+                        <!-- 1問ごとの即時フィードバック＆ミニトレース -->
+                        <div id="feedback-box" class="feedback-box" style="display:none;">
+                            <div id="fb-head" class="fb-head"></div>
+                            <div id="fb-formula" class="fb-formula"></div>
+                            <p id="fb-exp" class="fb-exp"></p>
+
+                            <div id="fb-trace-wrap" class="mini-trace-wrap" style="display:none;">
+                                <div class="mini-trace-head">
+                                    <span>🔍 1行ずつ確認！ミニトレース表</span>
+                                    <button type="button" class="btn-trace-step" id="btn-trace-next" onclick="stepMiniTrace()">▶ 次ステップ</button>
+                                </div>
+                                <div id="fb-trace-body" class="mini-trace-body"></div>
+                            </div>
+
+                            <button type="button" id="btn-next-q" class="btn-next-q lego-pulse-guide" onclick="nextQuestion()">▶ 次のノックへ！</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 🧮 隣で使える情報I専用サイバー電卓 -->
+                <aside class="calc-dock" id="calc-dock" aria-label="情報I計算用電卓">
+                    <div class="calc-head">
+                        <span>🧮 情報I サイバー電卓</span>
+                        <button type="button" class="calc-close-btn" onclick="toggleCalcPanel(false)" title="電卓を閉じる">✖</button>
+                    </div>
+                    <div class="calc-screen">
+                        <div id="calc-expr" class="calc-expr mono">0</div>
+                        <div id="calc-res" class="calc-res mono">0</div>
+                    </div>
+                    <div class="calc-shortcuts" aria-label="情報Iショートカット">
+                        <button type="button" class="ckey ckey-info" onclick="calcShortcut('/8')" title="bitからByteへ換算">÷8<small>bit→B</small></button>
+                        <button type="button" class="ckey ckey-info" onclick="calcShortcut('*8')" title="Byteからbitへ換算">×8<small>B→bit</small></button>
+                        <button type="button" class="ckey ckey-info" onclick="calcShortcut('*100')" title="パーセント計算">×100<small>%</small></button>
+                        <button type="button" class="ckey ckey-info" onclick="calcInput('2^')" title="2のn乗（ビット表現数）">2ⁿ<small>べき乗</small></button>
+                    </div>
+                    <div class="calc-grid">
+                        <button type="button" class="ckey ckey-fn" onclick="calcClear()">C</button>
+                        <button type="button" class="ckey ckey-fn" onclick="calcBackspace()">⌫</button>
+                        <button type="button" class="ckey ckey-op" onclick="calcInput('%')" title="余り（剰余）">%余</button>
+                        <button type="button" class="ckey ckey-op" onclick="calcInput('/')">÷</button>
+
+                        <button type="button" class="ckey" onclick="calcInput('7')">7</button>
+                        <button type="button" class="ckey" onclick="calcInput('8')">8</button>
+                        <button type="button" class="ckey" onclick="calcInput('9')">9</button>
+                        <button type="button" class="ckey ckey-op" onclick="calcInput('*')">×</button>
+
+                        <button type="button" class="ckey" onclick="calcInput('4')">4</button>
+                        <button type="button" class="ckey" onclick="calcInput('5')">5</button>
+                        <button type="button" class="ckey" onclick="calcInput('6')">6</button>
+                        <button type="button" class="ckey ckey-op" onclick="calcInput('-')">−</button>
+
+                        <button type="button" class="ckey" onclick="calcInput('1')">1</button>
+                        <button type="button" class="ckey" onclick="calcInput('2')">2</button>
+                        <button type="button" class="ckey" onclick="calcInput('3')">3</button>
+                        <button type="button" class="ckey ckey-op" onclick="calcInput('+')">＋</button>
+
+                        <button type="button" class="ckey ckey-fn" onclick="calcInput('(')">(</button>
+                        <button type="button" class="ckey" onclick="calcInput('0')">0</button>
+                        <button type="button" class="ckey" onclick="calcInput('.')">.</button>
+                        <button type="button" class="ckey ckey-eq" onclick="calcEval()">＝</button>
+
+                        <button type="button" class="ckey ckey-fn" onclick="calcInput(')')">)</button>
+                        <button type="button" class="ckey ckey-fn" onclick="calcInput('00')">00</button>
+                        <button type="button" class="ckey ckey-fn" onclick="calcInput('000')">000</button>
+                        <button type="button" class="ckey ckey-fn" onclick="calcInput('^')" title="累乗">^</button>
+                    </div>
+                    <div class="calc-hist-wrap">
+                        <div class="calc-hist-head">📜 計算履歴（タップで再利用）</div>
+                        <div id="calc-hist" class="calc-hist">
+                            <span class="calc-hist-empty">まだ計算履歴はありません</span>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ==================== 3. リザルト＆お守りPNG発行画面 ==================== -->
+        <section id="screen-result" class="screen">
+            <div class="crt-card result-card">
+                <div class="res-top-grid">
+                    <div class="res-img-wrap">
+                        <img src="./clear_knock.jpg" alt="千本ノック完走（でも虚無顔）" class="res-img">
+                    </div>
+                    <div class="res-score-panel">
+                        <div id="res-rank-badge" class="res-rank-badge">RANK S</div>
+                        <div class="res-big-score"><span id="res-correct">10</span> <small>/ <span id="res-total">10</span> 問正解</small></div>
+                        <div class="res-sub-stats">
+                            <span>⏱️ タイム: <strong id="res-time">01:42</strong></span>
+                            <span>🔥 最大コンボ: <strong id="res-max-combo">10</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mutter-bubble">
+                    <span class="mutter-speaker">🍙 虚無おにぎり＆ボクバナナの総評</span>
+                    <p id="res-comment">「完走おつかれ…お守り画像保存したら今すぐ寝るぞ…」</p>
+                </div>
+
+                <!-- ジャンル別正答バー -->
+                <div id="res-genre-bars" class="res-genre-bars"></div>
+
+                <!-- 必勝お守りPNG発行 ＆ リベンジ導線 -->
+                <div class="res-action-row">
+                    <button type="button" class="btn-omamori lego-pulse-guide" onclick="openOmamoriModal()">⛩️ 9:16 必勝お守りPNGを発行</button>
+                    <button type="button" id="btn-res-revenge" class="btn-revenge-inline" style="display:none;" onclick="startSessionMistakeRevenge()">⚡ ミス問だけ即リベンジ</button>
+                    <button type="button" class="btn-retry-inline" onclick="retrySameMode()">🔁 もう1セット（シャッフル）</button>
+                    <button type="button" class="btn-home-inline" onclick="goTitle()">🏠 モード選択へ</button>
+                </div>
+
+                <!-- 今回の間違い復習リスト -->
+                <div id="res-mistakes-wrap" class="res-mistakes-wrap" style="display:none;"></div>
+
+                <!-- Google Classroom 提出用あいことば -->
+                <div id="passcode-slot"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ⛩️ 9:16スマホ待ち受け「共通テスト直前・必勝お守りPNG」モーダル -->
+    <div id="modal-omamori" class="lego-modal-backdrop" onclick="closeOmamoriModal(event)">
+        <div class="lego-modal-window" style="max-width:480px;" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+            <div class="lego-modal-header">
+                <h3>⛩️ 9:16 スマホ待ち受け「直前必勝お守りPNG」</h3>
+                <button type="button" class="lego-modal-close" onclick="closeOmamoriModal()">✖</button>
+            </div>
+            <div class="lego-modal-body" style="text-align:center;">
+                <canvas id="canvas-omamori" width="720" height="1280" class="omamori-canvas"></canvas>
+                <div style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" class="lego-btn-copy" onclick="downloadOmamoriPng()">📥 お守り画像を保存（PNG）</button>
+                </div>
+                <p id="omamori-toast" class="omamori-toast">本番の朝・電車の中でパッと見返せる9:16サイズだぞ！</p>
+            </div>
+            <div class="lego-modal-footer">
+                <button type="button" class="lego-tab-btn" onclick="closeOmamoriModal()">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./lego-audio.js"></script>
+    <script src="./lego-ui.js"></script>
+    <script src="./questions.js"></script>
+    <script src="./main.js"></script>
+</body>
+</html>
