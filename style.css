@@ -1259,3 +1259,190 @@ body.crt-body {
     .hud-val { font-size: 0.92rem; }
     .ckey { height: 42px; }
 }
+
+/* ==================== 案2：つみべんRPGバトルアリーナ ＆ 16-bit決戦BGMデッキ ==================== */
+.senbon-arena {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.7fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #101D47 0%, #081028 100%);
+    border: 2px solid #FACC15;
+    box-shadow: inset 0 0 0 1.5px #050914, inset 0 0 0 2.5px rgba(250, 204, 21, 0.42), 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.arena-fighter {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+.arena-enemy {
+    justify-content: flex-end;
+}
+.arena-avatar-btn,
+.arena-enemy-box {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 2px solid #064E3B;
+    background:
+        linear-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 50% 45%, #163C32 0%, #091B17 100%);
+    background-size: 6px 6px, 6px 6px, 100% 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.arena-avatar-btn {
+    cursor: pointer;
+    border-color: #38BDF8;
+}
+.arena-enemy-box {
+    border-color: #F43F5E;
+    background:
+        linear-gradient(rgba(244, 63, 94, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244, 63, 94, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 50% 45%, #2D1124 0%, #110814 100%);
+    background-size: 6px 6px, 6px 6px, 100% 100%;
+}
+.arena-avatar-btn.lunge {
+    transform: translateX(10px);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+}
+.arena-avatar-btn.hurt {
+    transform: translateX(-6px);
+    border-color: #EF4444;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+}
+.arena-enemy-box.hit {
+    transform: translateX(5px);
+    background: #7F1D1D;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.85);
+}
+.arena-pixel-cv {
+    display: block;
+    image-rendering: pixelated;
+}
+.arena-fmeta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.arena-fmeta.right {
+    align-items: flex-end;
+    text-align: right;
+}
+.arena-fname {
+    font-size: 0.74rem;
+    font-weight: 900;
+    color: #BAE6FD;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.arena-fname.enemy {
+    color: #FECDD3;
+}
+.arena-badge-lv {
+    display: inline-block;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(250, 204, 21, 0.18);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    color: #FEF08A;
+    white-space: nowrap;
+}
+.arena-hp-track {
+    width: 78px;
+    max-width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: #1E293B;
+    border: 1px solid rgba(244, 63, 94, 0.55);
+    overflow: hidden;
+}
+.arena-hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #F43F5E, #FB923C, #FACC15);
+    transition: width 0.25s ease;
+}
+.arena-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+.arena-log {
+    width: 100%;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 900;
+    color: #FEF08A;
+    background: rgba(5, 10, 24, 0.85);
+    border: 1px solid rgba(250, 204, 21, 0.36);
+    border-radius: 7px;
+    padding: 3px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.arena-bgm-deck {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+.arena-bgm-btn {
+    background: #16244A;
+    color: #CBD5E1;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+.arena-bgm-btn.on {
+    background: linear-gradient(135deg, #10B981, #059669);
+    border-color: #6EE7B7;
+    color: #FFFFFF;
+}
+.arena-bgm-btn.chip {
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #FEF08A;
+}
+.arena-eq-cv {
+    display: block;
+    background: #050914;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 5px;
+}
+@media (max-width: 680px) {
+    .senbon-arena {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px;
+        padding: 7px 8px;
+    }
+    .arena-center {
+        grid-column: 1 / -1;
+        order: 3;
+    }
+    .arena-hp-track {
+        width: 64px;
+    }
+}

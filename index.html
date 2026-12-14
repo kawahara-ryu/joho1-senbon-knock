@@ -124,6 +124,37 @@
                         <div id="active-buffs" class="active-buffs"></div>
                     </div>
 
+                    <!-- ⚔️ 案2：つみべんRPGコマンドバトルアリーナ ＆ 16-bit決戦BGMデッキ -->
+                    <div id="senbon-battle-arena" class="senbon-arena" aria-label="つみべんRPGバトルアリーナ">
+                        <div class="arena-fighter arena-ally">
+                            <button type="button" id="btn-arena-ally" class="arena-avatar-btn" title="タップで味方つみべん相棒を切替" onclick="cycleArenaAlly()">
+                                <canvas id="arena-ally-cv" class="arena-pixel-cv" width="44" height="44"></canvas>
+                            </button>
+                            <div class="arena-fmeta">
+                                <span id="arena-ally-name" class="arena-fname">チルペンギン</span>
+                                <span id="arena-ally-lv" class="arena-badge-lv">Lv.1 見習い</span>
+                            </div>
+                        </div>
+                        <div class="arena-center">
+                            <div id="arena-log" class="arena-log">⚔️ 正解コンボで敵を撃破しよう！</div>
+                            <div class="arena-bgm-deck">
+                                <button type="button" id="btn-arena-bgm" class="arena-bgm-btn" onclick="toggleSenbonBgm()">🎵 決戦BGM: OFF</button>
+                                <button type="button" id="btn-arena-bit" class="arena-bgm-btn chip" onclick="toggleSenbonBgmBit()">🎛️ 16-bit</button>
+                                <button type="button" id="btn-arena-track" class="arena-bgm-btn chip" onclick="cycleSenbonBgmTrack()" title="決戦BGMの曲切替">⏭ W6</button>
+                                <canvas id="arena-eq-cv" class="arena-eq-cv" width="64" height="18" aria-label="リアルタイム波形ビジュアライザー"></canvas>
+                            </div>
+                        </div>
+                        <div class="arena-fighter arena-enemy">
+                            <div class="arena-fmeta right">
+                                <span id="arena-enemy-name" class="arena-fname enemy">バイナリ大ダコ</span>
+                                <div class="arena-hp-track"><div id="arena-enemy-hp" class="arena-hp-fill" style="width:100%;"></div></div>
+                            </div>
+                            <div class="arena-enemy-box" id="arena-enemy-box">
+                                <canvas id="arena-enemy-cv" class="arena-pixel-cv" width="44" height="44"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 🏁 マリオカート風 [?] ルーレットボックス（5問目に自動発動！） -->
                     <div id="mk-roulette-box" class="mk-roulette-box" style="display:none;">
                         <span class="mk-slot" id="mk-slot">❓</span>
@@ -337,6 +368,7 @@
     <script src="./lego-audio.js"></script>
     <script src="./lego-ui.js"></script>
     <script src="./lego-transfer.js"></script>
+    <script src="./worldmap_bgm_ext.js"></script>
     <script src="./questions.js"></script>
     <script src="./main.js"></script>
 </body>

@@ -59,7 +59,11 @@ let state = {
     mistakes: [],
     genreStats: {},
     traceIdx: 0,
-    lastRank: 'A'
+    lastRank: 'A',
+    arenaAllyIdx: 0,
+    arenaEnemyHp: 100,
+    arenaBgmTrack: 6,
+    arenaTick: 0
 };
 
 function loadStore() {
@@ -236,6 +240,12 @@ function startDrill(mode, customList = null, bossId = null) {
     };
 
     showScreen('screen-play');
+    state.arenaEnemyHp = 100;
+    state.arenaBgmTrack = mode === 'calc' ? 1 : (mode === 'dncl' ? 4 : (mode === 'trap' ? 5 : 6));
+    if (window.WorldMapBgmExt && window.WorldMapBgmExt.on) {
+        window.WorldMapBgmExt.setWorld(state.arenaBgmTrack);
+    }
+    syncSenbonBgmDeck();
     // PCでは常駐ON、スマホでは計算モードのみ自動ON・他は省スペースOFF（ヘッダーからいつでもON可）
     const autoShowCalc = window.innerWidth > 880 || mode === 'calc';
     toggleCalcPanel(autoShowCalc, true);
@@ -547,6 +557,7 @@ function renderQuestion() {
         });
     }
     updateSfcHud();
+    updateArenaMonsterForQuestion(q);
     startAtbTimer();
     // 5問目にマリオカート風アイテムルーレット発動！
     if (state.idx === 4 && state.queue.length >= 5) {
@@ -600,16 +611,19 @@ function handleAnswer(chosenIdx) {
         if (!store.mastered.includes(q.id)) store.mastered.push(q.id);
         store.wrongPool = store.wrongPool.filter(id => id !== q.id);
         sound.playSuccess();
+        triggerArenaHit(true, gained, false);
     } else {
         if (state.shieldActive) {
             state.shieldActive = false;
             showScorePop('🛡️ SHIELDで防御!', '#38BDF8');
             sound.playAlert();
+            triggerArenaHit(false, 0, true);
         } else {
             state.combo = 0;
             if (state.armorLevel > 1) state.armorLevel -= 1;
             showScorePop(state.armorLevel === 1 ? '🩳 鎧が吹き飛んだ!!' : '💥 鎧ダメージ!', '#FF2E93');
             sound.playHarisen();
+            triggerArenaHit(false, 0, false);
         }
         state.mistakes.push({ q, chosenText: q.opts[chosenIdx], correctText: q.opts[q.ans] });
         if (!store.wrongPool.includes(q.id)) store.wrongPool.push(q.id);
@@ -694,6 +708,7 @@ function nextQuestion() {
 function finishDrill(timedOut) {
     stopTimer();
     stopAtbTimer();
+    stopSenbonBgm();
     store.runs += 1;
 
     let bossClearMsg = '';
@@ -808,12 +823,16 @@ function retrySameMode() {
 
 function quitToTitle() {
     stopTimer();
+    stopAtbTimer();
+    stopSenbonBgm();
     goTitle();
 }
 
 function goTitle() {
     sound.playClick();
     stopTimer();
+    stopAtbTimer();
+    stopSenbonBgm();
     updateTitleStats();
     showScreen('screen-title');
 }
@@ -821,6 +840,281 @@ function goTitle() {
 function toggleAudio() {
     const btn = document.getElementById('btn-audio');
     sound.toggleMute(btn, 'main');
+    if (sound.muted) stopSenbonBgm();
+}
+
+// ==================== ⚔️ 案2：つみべんRPGバトルアリーナ ＋ 16-bit決戦BGM ====================
+const ARENA_PAL = {
+    K: '#0D0E12', W: '#FFFFFF', A: '#FACC15', O: '#FB923C',
+    R: '#EF4444', P: '#EC4899', C: '#06B6D4', V: '#7C3AED'
+};
+
+const ARENA_SPRITES = {
+    child_penguin: [
+        ['....KKKKKKKK....', '...KKKKKKKKKK...', '..KKKKWWWWKKKK..', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', '.KKKWWWWWWWWKKK.', 'KK.KWWCCCCWWK.KK', 'KK.KWWCCCCWWK.KK', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '....KK....KK....', '...AAA....AAA...', '................', '................'],
+        ['.............C..', '....KKKKKKKK....', '...KKKKKKKKKK...', '..KKKKWWWWKKKK..', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', 'KK.KWWCCCCWWK.KK', '...KWWCCCCWWK...', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '...AAA....AAA...', '................', '................', '................']
+    ],
+    ult_penguin: [
+        ['....A..AA..A....', '....AAAAAAAA....', '...KKKKKKKKKK...', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', 'CC.KWWCCCCWWK.CC', 'C..KWWCAAAWWK..C', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '...KKKK..KKKK...', '..AAAA....AAAA..', '................', '................', '................'],
+        ['...A..AAAA..A...', '....AAAAAAAA....', '...KKKKKKKKKK...', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', 'CC.KKKAAAAKKK.CC', 'C..KWWCCCCWWK..C', '...KWWCAAAWWK...', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '..AAAA....AAAA..', '................', '................', '................', '................']
+    ],
+    ult_god: [
+        ['..AA.AAAAAA.AA..', '.A..AAAAAAAA..A.', '...KKKKKKKKKK...', '..KWWKKKKKKWWK..', '.KWWKWWKKWWKWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWPPWWWWWK.', 'PP.KKAAAAAAKK.AA', 'PP.KKAWWWWAKK.AA', '.P.KKAAAAAAKK.A.', '...KKKKKKKKKK...', '...KKKK..KKKK...', '..AAAA....AAAA..', '................', '................', '................'],
+        ['.AA..AAAAAA..AA.', '..A.AAAAAAAA.A..', '...KKKKKKKKKK...', '..KWWKKKKKKWWK..', '.KWWKWWKKWWKWWK.', '.KWWWWWWWWWWWWK.', 'PP.KWWWPPWWWK.AA', 'PP.KKAAAAAAKK.AA', '...KKAWWWWAKK...', '...KKAAAAAAKK...', '...KKKKKKKKKK...', '..AAAA....AAAA..', '................', '................', '................', '................']
+    ],
+    child_banana: [
+        ['......KKKK......', '.....KAAAAK.....', '....KPPPPPPK....', '....KAAAAAAK....', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '....KAAKKAAK....', '..KKKAAAAAAKKK..', '.KAAKAAAAAAKAAK.', '.KAA.KAAAAK.AAK.', '.....KAAAAK.....', '.....KAAKAK.....', '.....KK..KK.....', '................', '................'],
+        ['................', '......KKKK......', '.....KAAAAK.....', '....KPPPPPPK....', '....KAAAAAAK....', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '.KKKKAAKKAAKKKK.', 'KAAAKAAAAAAKAAAK', '.....KAAAAK.....', '.....KAAAAK.....', '....KK....KK....', '................', '................', '................']
+    ],
+    child_shiba: [
+        ['..KK........KK..', '.KAAK......KAAK.', '.KAAKKKKKKKKAAK.', '.KAAAAAAAAAAAAK.', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KAAAAWWKKWWAAAAK', 'KAAAAWWWWWWAAAAK', '.KPPKKKKKKKKPPK.', '..KAAWWWWWWAAK..', '..KAAAAAAAAAAK..', '..KAAK....KAAK..', '..KKK......KKK..', '................', '................', '................'],
+        ['................', '..KK........KK..', '.KAAK......KAAK.', '.KAAKKKKKKKKAAK.', '.KAAAAAAAAAAAAK.', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KAAAAWWKKWWAAAAK', 'KAAAAWWWWWWAAAAK', '.KPPKKKKKKKKPPK.', '..KAAWWWWWWAAK..', '.KAAK......KAAK.', '.KKK........KKK.', '................', '................', '................']
+    ],
+    baby_onigiri: [
+        ['................', '................', '.......KK.......', '......KWWK......', '.....KWWWWK.....', '....KWWWWWWK....', '...KWWKWWKWWK...', '..KWWWWWWWWWWK..', '..KWWWWKKWWWWK..', '.KWWKKKKKKKKWWK.', '.KWWKKKKKKKKWWK.', '.KKKKKKKKKKKKKK.', '..KKKKKKKKKKKK..', '................', '................', '................'],
+        ['................', '.......KK.......', '......KWWK......', '.....KWWWWK.....', '....KWWWWWWK....', '...KWWKWWKWWK...', '..KWWWWWWWWWWK..', '..KWWWWKKWWWWK..', '.KWWKKKKKKKKWWK.', '.KWWKKKKKKKKWWK.', '.KKKKKKKKKKKKKK.', '..KKKKKKKKKKKK..', '................', '................', '................', '................']
+    ],
+    adult_tako: [
+        ['...........AA...', '..........AA....', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '.KPPPPPPPPPPPPK.', '.KAAWWAAAAWWAAK.', '.KAAWKAAAAKWAAK.', '.KAAAAAAAAAAAAK.', '.KAAAAAKKAAAAAK.', '..KAAAAAAAAAAK..', '...KAAAAAAAAK...', '....KKKKKKKK....', '................', '................', '................'],
+        ['............AA..', '...........AA...', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '.KPPPPPPPPPPPPK.', '.KAAWWAAAAWWAAK.', '.KAAWKAAAAKWAAK.', '.KAAAAAAAAAAAAK.', '.KAAAAAKKAAAAAK.', '..KAAAAAAAAAAK..', '...KAAAAAAAAK...', '....KKKKKKKK....', '................', '................', '................']
+    ],
+    char_mushroom: [
+        ['....KKKKKKKK....', '..KKAAAAAAAAKK..', '.KAAAWWAAWWAAAK.', 'KAAAAAAAAAAAAAAK', 'KAAAAAAAAAAAAAAK', 'KKKKKKKKKKKKKKKK', '....KWWWWWWK....', '....KWWKKWWK....', '....KWKWWKWK....', '....KWWWWWWK....', '....KWWKKWWK....', '.....KK..KK.....', '................', '................', '................', '................'],
+        ['..KKAAAAAAAAKK..', '.KAAAWWAAWWAAAK.', 'KAAAAAAAAAAAAAAK', 'KAAAAAAAAAAAAAAK', 'KKKKKKKKKKKKKKKK', '....KWWWWWWK....', '....KWWKKWWK....', '....KWKWWKWK....', '....KWWWWWWK....', '....KWWKKWWK....', '.....KK..KK.....', '................', '................', '................', '................', '................']
+    ],
+    char_slyphone: [
+        ['...KKKKKKKKKK...', '...KCCCCCCCCK...', '...KCWWCCWWCK...', '...KCWKCCKWCK...', '...KCCPPPPCCK...', '...KCCCCCCCCK...', '..KKPPPPPPPPKK..', '.KPPPPPPPPPPPPK.', '.KPPCCCCCCCCPPK.', '.KPPPPPPPPPPPPK.', '..KPPKPPPPKPPK..', '...KK.KKKK.KK...', '................', '................', '................', '................'],
+        ['...KCCCCCCCCK...', '...KCWWCCWWCK...', '...KCWKCCKWCK...', '...KCCPPPPCCK...', '...KCCCCCCCCK...', '..KKPPPPPPPPKK..', '.KPPPPPPPPPPPPK.', '.KPPCCCCCCCCPPK.', '.KPPPPPPPPPPPPK.', '..KPPKPPPPKPPK..', '...KK.KKKK.KK...', '................', '................', '................', '................', '................']
+    ],
+    adult_dark_ram: [
+        ['....KKKKKKKK....', '..KKKKKKKKKKKK..', '.KKKKKWWWWWKKKK.', 'KKWKKWKKKKKWKKK.', 'KKKKKWKKWWKWKKKK', '.KKKKKKKWWKKKKKK', '..KKKKKKKKKKKKKK', '...KKKKKKKKKKKKK', '...KKKAAAAKKKKKK', '...KKKAWWAKKKKK.', '....KKK....KKK..', '....KKK....KKK..', '....KK......KK..', '................', '................', '................'],
+        ['...........C....', '....KKKKKKKK....', '..KKKKKKKKKKKK..', '.KKKKKWWWWWKKKK.', 'KKWKKWKKKKKWKKK.', 'KKKKKWKKWWKWKKKK', '.KKKKKKKWWKKKKKK', '..KKKKKKKKKKKKKK', '...KKKAAAAKKKKKK', '...KKKAWWAKKKKK.', '...KKK......KKK.', '...KK........KK.', '................', '................', '................', '................']
+    ]
+};
+
+const ARENA_ALLIES = [
+    { key: 'child_penguin', name: 'チルペンギン' },
+    { key: 'child_banana', name: 'ボクバナナ' },
+    { key: 'child_shiba', name: '拒否柴' },
+    { key: 'baby_onigiri', name: '虚無おにぎり' }
+];
+
+let arenaCurrentEnemyKey = 'adult_tako';
+let arenaEqRafId = null;
+
+function drawArenaPixel(canvasId, spriteKey, frame, auraColor) {
+    const cv = document.getElementById(canvasId);
+    if (!cv) return;
+    const frames = ARENA_SPRITES[spriteKey] || ARENA_SPRITES.child_penguin;
+    const rows = frames[frame % frames.length];
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    const s = Math.max(1, Math.floor(Math.min(w, h) / 18));
+    const ox = Math.floor((w - 16 * s) / 2);
+    const oy = Math.floor((h - 16 * s) / 2) + ((frame % 2 === 0) ? -1 : 1);
+    if (auraColor) {
+        ctx.fillStyle = auraColor;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+            const ch = rows[r][c];
+            if (ch === '.') continue;
+            ctx.fillStyle = ARENA_PAL[ch] || '#0D0E12';
+            ctx.fillRect(ox + c * s, oy + r * s, s, s);
+        }
+    }
+}
+
+function renderArenaSprites() {
+    const ally = ARENA_ALLIES[state.arenaAllyIdx % ARENA_ALLIES.length];
+    let allyKey = ally.key;
+    let lvTxt = 'Lv.1 見習い';
+    let aura = null;
+    if (state.combo >= 8) {
+        allyKey = 'ult_god';
+        lvTxt = 'MAX 虚無神';
+        aura = 'rgba(250, 204, 21, 0.34)';
+    } else if (state.combo >= 5) {
+        if (ally.key === 'child_penguin') allyKey = 'ult_penguin';
+        lvTxt = 'Lv.3 覚醒';
+        aura = 'rgba(16, 185, 129, 0.28)';
+    } else if (state.combo >= 3) {
+        lvTxt = 'Lv.2 集中';
+        aura = 'rgba(56, 189, 248, 0.25)';
+    }
+    const aName = document.getElementById('arena-ally-name');
+    const aLv = document.getElementById('arena-ally-lv');
+    if (aName) aName.textContent = ally.name;
+    if (aLv) aLv.textContent = lvTxt;
+
+    drawArenaPixel('arena-ally-cv', allyKey, state.arenaTick, aura);
+    drawArenaPixel('arena-enemy-cv', arenaCurrentEnemyKey, state.arenaTick, 'rgba(244, 63, 94, 0.16)');
+}
+
+function cycleArenaAlly() {
+    sound.playClick();
+    state.arenaAllyIdx = (state.arenaAllyIdx + 1) % ARENA_ALLIES.length;
+    const ally = ARENA_ALLIES[state.arenaAllyIdx];
+    const log = document.getElementById('arena-log');
+    if (log) log.textContent = `👾 相棒を「${ally.name}」に交代した！`;
+    renderArenaSprites();
+}
+
+function updateArenaMonsterForQuestion(q) {
+    if (!q) return;
+    let enemyName = 'バイナリ大ダコ';
+    let enemyKey = 'adult_tako';
+    if (state.bossId) {
+        const boss = BOSS8_DEFS.find(b => b.id === state.bossId);
+        enemyName = boss ? boss.name : '8大ボス';
+        enemyKey = 'adult_dark_ram';
+    } else if (q.genre === 'dncl') {
+        enemyName = '無限ループ茸';
+        enemyKey = 'char_mushroom';
+    } else if (q.genre === 'trap') {
+        enemyName = 'スワイプ怪人';
+        enemyKey = 'char_slyphone';
+    }
+    arenaCurrentEnemyKey = enemyKey;
+    const eNameEl = document.getElementById('arena-enemy-name');
+    const hpEl = document.getElementById('arena-enemy-hp');
+    const log = document.getElementById('arena-log');
+    if (eNameEl) eNameEl.textContent = enemyName;
+    if (hpEl) hpEl.style.width = `${Math.max(0, state.arenaEnemyHp)}%`;
+    if (log) log.textContent = `⚔️ ${enemyName} が立ちはだかった！（HP ${state.arenaEnemyHp}%）`;
+    renderArenaSprites();
+}
+
+function triggerArenaHit(isOk, gained, shielded) {
+    const allyBtn = document.getElementById('btn-arena-ally');
+    const enemyBox = document.getElementById('arena-enemy-box');
+    const hpEl = document.getElementById('arena-enemy-hp');
+    const log = document.getElementById('arena-log');
+    if (isOk) {
+        const dmg = 34 + Math.min(26, state.combo * 4);
+        state.arenaEnemyHp = Math.max(0, state.arenaEnemyHp - dmg);
+        if (allyBtn) {
+            allyBtn.classList.add('lunge');
+            setTimeout(() => allyBtn.classList.remove('lunge'), 220);
+        }
+        if (enemyBox) {
+            enemyBox.classList.add('hit');
+            setTimeout(() => enemyBox.classList.remove('hit'), 260);
+        }
+        if (state.arenaEnemyHp <= 0) {
+            if (log) log.textContent = `🏆 撃破！+${gained}pt！（次の強敵が出現準備中）`;
+            state.arenaEnemyHp = 100;
+        } else if (log) {
+            log.textContent = `⚡ CRITICAL HIT! ${dmg}ダメージ！（+${gained}pt）`;
+        }
+    } else {
+        if (allyBtn) {
+            allyBtn.classList.add('hurt');
+            setTimeout(() => allyBtn.classList.remove('hurt'), 260);
+        }
+        if (log) {
+            log.textContent = shielded ? '🛡️ SHIELDでノーダメージ防御！' : '💥 痛恨のミス！次の一撃で巻き返そう！';
+        }
+    }
+    if (hpEl) hpEl.style.width = `${Math.max(0, state.arenaEnemyHp)}%`;
+    renderArenaSprites();
+}
+
+function syncSenbonBgmDeck() {
+    const bgm = window.WorldMapBgmExt;
+    const bgmBtn = document.getElementById('btn-arena-bgm');
+    const bitBtn = document.getElementById('btn-arena-bit');
+    const trkBtn = document.getElementById('btn-arena-track');
+    const isOn = Boolean(bgm && bgm.on);
+    const mode = bgm ? bgm.mode : '16bit';
+    if (bgmBtn) {
+        bgmBtn.classList.toggle('on', isOn);
+        bgmBtn.textContent = isOn ? '🎵 決戦BGM: ON' : '🎵 決戦BGM: OFF';
+    }
+    if (bitBtn) {
+        bitBtn.textContent = mode === '16bit' ? '🎛️ 16-bit' : '🎛️ 8-bit';
+    }
+    if (trkBtn) {
+        trkBtn.textContent = `⏭ W${state.arenaBgmTrack}`;
+    }
+}
+
+function toggleSenbonBgm() {
+    const bgm = window.WorldMapBgmExt;
+    if (!bgm) return;
+    if (bgm.on) {
+        bgm.stop();
+    } else {
+        if (sound.muted) {
+            const aBtn = document.getElementById('btn-audio');
+            sound.toggleMute(aBtn, 'main');
+        }
+        bgm.start(state.arenaBgmTrack);
+    }
+    syncSenbonBgmDeck();
+}
+
+function toggleSenbonBgmBit() {
+    const bgm = window.WorldMapBgmExt;
+    if (!bgm) return;
+    bgm.toggleMode();
+    syncSenbonBgmDeck();
+}
+
+function cycleSenbonBgmTrack() {
+    const bgm = window.WorldMapBgmExt;
+    state.arenaBgmTrack = (state.arenaBgmTrack % 6) + 1;
+    if (bgm) {
+        bgm.setWorld(state.arenaBgmTrack);
+    }
+    syncSenbonBgmDeck();
+}
+
+function stopSenbonBgm() {
+    const bgm = window.WorldMapBgmExt;
+    if (bgm && bgm.on) {
+        bgm.stop();
+        syncSenbonBgmDeck();
+    }
+}
+
+function startArenaVisualLoop() {
+    if (arenaEqRafId) return;
+    setInterval(() => {
+        const play = document.getElementById('screen-play');
+        if (play && play.classList.contains('active')) {
+            state.arenaTick = (state.arenaTick + 1) % 2;
+            renderArenaSprites();
+        }
+    }, 520);
+
+    const drawEq = () => {
+        const cv = document.getElementById('arena-eq-cv');
+        const bgm = window.WorldMapBgmExt;
+        if (cv) {
+            const ctx = cv.getContext('2d');
+            if (ctx) {
+                ctx.clearRect(0, 0, cv.width, cv.height);
+                const spec = (bgm && typeof bgm.getSpectrum8 === 'function')
+                    ? bgm.getSpectrum8()
+                    : [0, 0, 0, 0, 0, 0, 0, 0];
+                const bw = 6, gap = 2;
+                for (let i = 0; i < 8; i++) {
+                    const v = Math.max(0.12, Math.min(1, spec[i] || 0));
+                    const bh = Math.round(v * (cv.height - 2));
+                    ctx.fillStyle = (bgm && bgm.on) ? (i % 2 ? '#38BDF8' : '#FACC15') : '#334155';
+                    ctx.fillRect(1 + i * (bw + gap), cv.height - 1 - bh, bw, bh);
+                }
+            }
+        }
+        arenaEqRafId = window.requestAnimationFrame(drawEq);
+    };
+    arenaEqRafId = window.requestAnimationFrame(drawEq);
 }
 
 // ==================== 🧮 情報I専用サイバー電卓（eval不使用・安全パーサ） ====================
@@ -1266,6 +1560,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     updateTitleStats();
+    syncSenbonBgmDeck();
+    startArenaVisualLoop();
 
     // PCキーボードからの電卓直接入力（プレイ画面＆電卓ON＆モーダル非表示のとき）
     document.addEventListener('keydown', (e) => {
