@@ -1522,7 +1522,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tabs: [
             {
                 label: '🔢 計算公式',
-                html: `<div class="lego-concept-card" style="margin-top:0;margin-bottom:8px;"><img src="./card_hyp_judge.svg" alt="⚖️ 直前4大カード：p値棄却・知財・TCP/UDP・二分探索" loading="lazy"><div class="lego-concept-meta"><h5>⚖️ 直前4大カード：p値棄却・知財・TCP/UDP・二分探索</h5><p>本試験直前の1分チェック！各章の頻出トラップを図で思い出してから千本ノックへ挑もう！</p></div></div>
+                html: `<div class="lego-concept-card" style="margin-top:0;margin-bottom:8px;"><img src="./card_hyp_judge.jpg" alt="⚖️ 直前4大カード：p値棄却・知財・TCP/UDP・二分探索" loading="lazy"><div class="lego-concept-meta"><h5>⚖️ 直前4大カード：p値棄却・知財・TCP/UDP・二分探索</h5><p>本試験直前の1分チェック！各章の頻出トラップを図で思い出してから千本ノックへ挑もう！</p></div></div>
                     <ul style="line-height:1.8; padding-left:18px;">
                         <li><strong>nビット表現数</strong>：<code>2ⁿ</code> 通り（全消灯 000…0 を忘れない！）</li>
                         <li><strong>画像データ量(B)</strong>：<code>縦 × 横 × (色深度bit ÷ 8)</code>（縦横1/2 → 面積<strong>1/4倍</strong>）</li>
